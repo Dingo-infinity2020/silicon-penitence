@@ -37,6 +37,8 @@ export interface HudSnapshot {
   bossDefeated: boolean;
   currentRoom: RoomId;
   discoveredRooms: RoomId[];
+  beacons: number;
+  coolantDrained: boolean;
 }
 
 interface PersistedSave {
@@ -56,6 +58,12 @@ interface PersistedSave {
   killCount: number;
   executionCount: number;
   discoveredRooms: RoomId[];
+  exploredCells?: string[];
+  checkpointWorldPos?: { x: number; y: number };
+  brokenWalls?: string[];
+  coolantDrained?: boolean;
+  beacons?: number;
+  placedBeacons?: { x: number; y: number }[];
 }
 
 const SAVE_KEY = 'silicon_penitence_save_v1';
@@ -88,6 +96,14 @@ class GameStateStore {
   cryptLoreRead = false;
   currentRoom: RoomId = 'nave';
   discoveredRooms: RoomId[] = ['nave'];
+  worldX = 520;
+  worldY = 672;
+  checkpointWorldPos = { x: 520, y: 672 };
+  private exploredSet = new Set<string>();
+  brokenWalls: string[] = [];
+  coolantDrained = false;
+  beacons = 3;
+  placedBeacons: { x: number; y: number }[] = [];
 
   getDamageMultiplier(): number {
     let mul = 1.0;
@@ -128,6 +144,12 @@ class GameStateStore {
         killCount: this.killCount,
         executionCount: this.executionCount,
         discoveredRooms: this.discoveredRooms,
+        exploredCells: Array.from(this.exploredSet),
+        checkpointWorldPos: this.checkpointWorldPos,
+        brokenWalls: this.brokenWalls,
+        coolantDrained: this.coolantDrained,
+        beacons: this.beacons,
+        placedBeacons: this.placedBeacons,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
     } catch {
@@ -166,6 +188,22 @@ class GameStateStore {
       this.discoveredRooms = Array.isArray(data.discoveredRooms) && data.discoveredRooms.length > 0
         ? data.discoveredRooms
         : ['nave'];
+      this.exploredSet = new Set(
+        Array.isArray(data.exploredCells) ? data.exploredCells : []
+      );
+      this.brokenWalls = Array.isArray(data.brokenWalls) ? data.brokenWalls : [];
+      this.coolantDrained = Boolean(data.coolantDrained);
+      this.beacons = typeof data.beacons === 'number' ? data.beacons : 3;
+      this.placedBeacons = Array.isArray(data.placedBeacons) ? data.placedBeacons : [];
+      if (
+        data.checkpointWorldPos &&
+        typeof data.checkpointWorldPos.x === 'number' &&
+        typeof data.checkpointWorldPos.y === 'number'
+      ) {
+        this.checkpointWorldPos = { ...data.checkpointWorldPos };
+        this.worldX = data.checkpointWorldPos.x;
+        this.worldY = data.checkpointWorldPos.y;
+      }
       this.recalculateCaps();
       this.hp = this.maxHp;
       this.flasks = this.maxFlasks;
@@ -211,6 +249,8 @@ class GameStateStore {
       bossDefeated: this.bossDefeated,
       currentRoom: this.currentRoom,
       discoveredRooms: [...this.discoveredRooms],
+      beacons: this.beacons,
+      coolantDrained: this.coolantDrained,
     };
   }
 
@@ -308,6 +348,7 @@ class GameStateStore {
     this.hasChalice = true;
     this.hasRosary = true;
     this.hasBellSeal = true;
+    this.beacons = 6;
     this.recalculateCaps();
     this.hp = this.maxHp;
     this.flasks = this.maxFlasks;
@@ -319,8 +360,50 @@ class GameStateStore {
     this.hp = this.maxHp;
     this.flasks = this.maxFlasks;
     this.fervour = this.maxFervour;
+    this.beacons = 6;
     this.guilt = 0;
     this.emit();
+  }
+
+  isWallBroken(id: string): boolean {
+    return this.brokenWalls.includes(id);
+  }
+
+  breakWall(id: string): void {
+    if (!this.brokenWalls.includes(id)) {
+      this.brokenWalls.push(id);
+      this.save();
+      this.emit();
+    }
+  }
+
+  drainCoolant(): void {
+    if (this.coolantDrained) return;
+    this.coolantDrained = true;
+    this.save();
+    this.emit();
+  }
+
+  addBeacons(amount: number): void {
+    const next = Math.min(6, this.beacons + amount);
+    if (next !== this.beacons) {
+      this.beacons = next;
+      this.save();
+      this.emit();
+    }
+  }
+
+  spendBeaconAt(x: number, y: number): boolean {
+    if (this.beacons <= 0) return false;
+    const tooClose = this.placedBeacons.some(
+      (b) => Math.hypot(b.x - x, b.y - y) < 52
+    );
+    if (tooClose) return false;
+    this.beacons -= 1;
+    this.placedBeacons.push({ x: Math.round(x), y: Math.round(y) });
+    this.save();
+    this.emit();
+    return true;
   }
 
   toggleMute(): boolean {
@@ -424,6 +507,60 @@ class GameStateStore {
     this.emit();
   }
 
+  recordWorldDeathGuilt(biome: RoomId, safeX: number, safeY: number): void {
+    this.deathCount += 1;
+    this.guilt = Math.min(50, this.guilt + 20);
+    if (biome === 'boss') {
+      // Drop guilt fragment just outside the Sanctum gate at Nave floor (2240, 704)
+      this.guiltFragment = { room: 'nave', x: 2240, y: 704 };
+    } else {
+      const clampedX = Math.max(80, Math.min(2280, Math.round(safeX)));
+      this.guiltFragment = {
+        room: biome === 'crypt' ? 'crypt' : biome === 'belfry' ? 'belfry' : 'nave',
+        x: clampedX,
+        y: Math.round(safeY),
+      };
+    }
+    this.fervour = Math.min(this.fervour, Math.max(20, this.maxFervour - this.guilt));
+    this.save();
+    this.emit();
+  }
+
+  setWorldPos(x: number, y: number): void {
+    this.worldX = Math.round(x);
+    this.worldY = Math.round(y);
+  }
+
+  setCheckpointWorldPos(x: number, y: number): void {
+    this.checkpointWorldPos = { x: Math.round(x), y: Math.round(y) };
+    this.save();
+  }
+
+  revealAroundWorldPos(wx: number, wy: number, tileSize = 32): boolean {
+    const col = Math.floor(wx / tileSize);
+    const row = Math.floor(wy / tileSize);
+    let added = false;
+    for (let dr = -3; dr <= 3; dr++) {
+      for (let dc = -4; dc <= 4; dc++) {
+        const c = col + dc;
+        const r = row + dr;
+        if (c >= 0 && c < 100 && r >= 0 && r < 34) {
+          const key = `${c},${r}`;
+          if (!this.exploredSet.has(key)) {
+            this.exploredSet.add(key);
+            added = true;
+          }
+        }
+      }
+    }
+    if (added) this.save();
+    return added;
+  }
+
+  getExploredSet(): ReadonlySet<string> {
+    return this.exploredSet;
+  }
+
   reclaimGuilt(): void {
     this.guilt = 0;
     this.guiltFragment = null;
@@ -464,6 +601,14 @@ class GameStateStore {
     this.cryptLoreRead = false;
     this.currentRoom = 'nave';
     this.discoveredRooms = ['nave'];
+    this.worldX = 520;
+    this.worldY = 672;
+    this.checkpointWorldPos = { x: 520, y: 672 };
+    this.exploredSet.clear();
+    this.brokenWalls = [];
+    this.coolantDrained = false;
+    this.beacons = 3;
+    this.placedBeacons = [];
     this.promptHint = '';
     try {
       localStorage.removeItem(SAVE_KEY);

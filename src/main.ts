@@ -7,6 +7,7 @@ import { CathedralSliceScene } from './scenes/CathedralSliceScene';
 import { CoolantCryptScene } from './scenes/CoolantCryptScene';
 import { HudScene } from './scenes/HudScene';
 import { TitleScene } from './scenes/TitleScene';
+import { WorldScene } from './scenes/WorldScene';
 
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
@@ -31,6 +32,7 @@ const config: Phaser.Types.Core.GameConfig = {
   scene: [
     BootScene,
     TitleScene,
+    WorldScene,
     CathedralSliceScene,
     CoolantCryptScene,
     BelfryTowerScene,

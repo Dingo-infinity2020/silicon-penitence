@@ -94,6 +94,7 @@ export class Player {
   onPrayerCast?: (originX: number, originY: number, dir: -1 | 1) => void;
   onSwordWave?: (originX: number, originY: number, dir: -1 | 1, damage: number) => void;
   onRespawnAfterDeath?: () => void;
+  onRecordDeathGuilt?: (safeX: number, safeBottomY: number) => void;
 
   constructor(
     scene: Phaser.Scene,
@@ -247,6 +248,15 @@ export class Player {
     GameEvents.emit(EVENT_NAMES.FX_PULSE, { kind: 'parry' });
 
     this.spawnBurst(this.sprite.x + this.facing * 14, this.sprite.y, PALETTE.goldBright, 18);
+    if (this.scene.anims.exists('anim_parry_flash')) {
+      const parryFx = this.scene.add
+        .sprite(this.sprite.x + this.facing * 16, this.sprite.y - 2, 'vfx_parry_flash_0')
+        .setDisplaySize(44, 44)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(16)
+        .play('anim_parry_flash');
+      parryFx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => parryFx.destroy());
+    }
     GameEvents.emit(EVENT_NAMES.BANNER_SHOW, {
       title: '弹反成功 · PARRY',
       subtitle: '趁破防硬直按攻击触发反击重创',
@@ -272,11 +282,15 @@ export class Player {
       this.stateTimerMs = 1400;
       body.setVelocity(0, -110);
       this.sprite.setTint(PALETTE.crimsonBright);
-      gameState.recordDeathGuilt(
-        gameState.currentRoom,
-        this.lastSafeX,
-        this.lastSafeBottomY
-      );
+      if (this.onRecordDeathGuilt) {
+        this.onRecordDeathGuilt(this.lastSafeX, this.lastSafeBottomY);
+      } else {
+        gameState.recordDeathGuilt(
+          gameState.currentRoom,
+          this.lastSafeX,
+          this.lastSafeBottomY
+        );
+      }
       GameEvents.emit(EVENT_NAMES.BANNER_SHOW, {
         title: '堕入熵增 · 罪孽残骸已遗落',
         subtitle: 'ALIGNMENT LOST · 返回遗落处按 [E] 或挥剑赎回算力上限',
@@ -717,6 +731,15 @@ export class Player {
       body.setVelocityX(0);
       proceduralAudio.playHeal();
       this.spawnBurst(this.sprite.x, this.sprite.y, PALETTE.cyanGlow, 12);
+      if (this.scene.anims.exists('anim_prayer_burst')) {
+        const fx = this.scene.add
+          .sprite(this.sprite.x, this.sprite.y - 6, 'vfx_prayer_burst_0')
+          .setDisplaySize(32, 32)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(16)
+          .play('anim_prayer_burst');
+        fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => fx.destroy());
+      }
     } else if (
       grounded &&
       this.input.prayBufferMs > 0 &&
@@ -728,6 +751,16 @@ export class Player {
       body.setVelocityX(0);
       proceduralAudio.playPrayer();
       this.scene.cameras.main.shake(120, 0.009);
+      if (this.scene.anims.exists('anim_prayer_burst')) {
+        const fx = this.scene.add
+          .sprite(this.sprite.x, this.sprite.y - 10, 'vfx_prayer_burst_0')
+          .setDisplaySize(38, 38)
+          .setTint(PALETTE.goldBright)
+          .setBlendMode(Phaser.BlendModes.ADD)
+          .setDepth(16)
+          .play('anim_prayer_burst');
+        fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => fx.destroy());
+      }
       this.onPrayerCast?.(this.sprite.x, this.sprite.y, this.facing);
     } else if (
       this.input.jumpBufferMs > 0 &&
@@ -868,10 +901,17 @@ export class Player {
 
     const spec = this.weapon.attacks[this.currentAttack];
     const isVertical = this.currentAttack === 'up' || this.currentAttack === 'down';
+    const rot =
+      this.currentAttack === 'up'
+        ? -Math.PI / 2
+        : this.currentAttack === 'down'
+        ? Math.PI / 2
+        : 0;
     this.slashVfx
       .setTexture(spec.vfxTexture)
+      .setRotation(rot)
       .setFlipX(!isVertical && this.facing === -1)
-      .setFlipY(Boolean(spec.vfxFlipY))
+      .setFlipY(isVertical ? this.facing === -1 : Boolean(spec.vfxFlipY))
       .setPosition(
         this.sprite.x + this.facing * spec.vfxOffsetX,
         this.sprite.y + spec.vfxOffsetY
@@ -933,11 +973,12 @@ export class Player {
         break;
       }
       case 'HURT':
-        this.sprite.setTexture('player_fall');
+        this.sprite.setTexture('player_hurt');
         this.sprite.setTint(PALETTE.crimsonBright);
         break;
       case 'DEAD':
-        this.sprite.setTexture('player_fall');
+        this.sprite.setTexture('player_dead');
+        this.sprite.clearTint();
         break;
     }
   }

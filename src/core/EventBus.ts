@@ -11,6 +11,8 @@ export const EVENT_NAMES = {
   BOSS_HUD: 'boss:hud',
   FX_PULSE: 'fx:pulse',
   VICTORY_SHOW: 'victory:show',
+  WORLD_MAP_TOGGLE: 'worldmap:toggle',
+  TELEPORT_BIOME: 'debug:teleport_biome',
 } as const;
 
 export type FxPulseKind =

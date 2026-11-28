@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { PLAYER_TUNING } from '../config/constants';
 
-export type ExtraKeyAction = 'interact' | 'debug' | 'mute';
+export type ExtraKeyAction = 'interact' | 'debug' | 'mute' | 'beacon';
 
 interface KeyMap {
   left: Phaser.Input.Keyboard.Key;
@@ -39,6 +39,7 @@ export class PlayerInputTracker {
     interact: false,
     debug: false,
     mute: false,
+    beacon: false,
   };
   private prevPadButtons: boolean[] = [];
   private cleanupListeners: () => void;
@@ -136,6 +137,9 @@ export class PlayerInputTracker {
         case 'KeyM':
           this.extraKeyQueue.mute = true;
           break;
+        case 'KeyF':
+          this.extraKeyQueue.beacon = true;
+          break;
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -156,6 +160,7 @@ export class PlayerInputTracker {
       this.extraKeyQueue.interact = false;
       this.extraKeyQueue.debug = false;
       this.extraKeyQueue.mute = false;
+      this.extraKeyQueue.beacon = false;
     };
 
     window.addEventListener('keydown', onKeyDown);

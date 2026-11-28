@@ -17,6 +17,8 @@ export abstract class EnemyBase implements CombatTarget {
   protected scene: Phaser.Scene;
   readonly spawnX: number;
   readonly spawnY: number;
+  protected readonly bodyW: number;
+  protected readonly bodyH: number;
 
   maxHp: number;
   hp: number;
@@ -42,6 +44,8 @@ export abstract class EnemyBase implements CombatTarget {
     this.spawnY = y;
     this.maxHp = maxHp;
     this.hp = maxHp;
+    this.bodyW = bodyW;
+    this.bodyH = bodyH;
 
     this.sprite = scene.physics.add
       .sprite(x, y, texture)
@@ -89,6 +93,17 @@ export abstract class EnemyBase implements CombatTarget {
   getHurtbox(): Phaser.Geom.Rectangle {
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
     return new Phaser.Geom.Rectangle(body.x, body.y, body.width, body.height);
+  }
+
+  /** Swaps animation texture while keeping the physics hitbox anchored to bottom-center. */
+  protected setAnimTexture(key: string): void {
+    if (this.sprite.texture.key === key) return;
+    this.sprite.setTexture(key);
+    const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+    body.setOffset(
+      Math.floor((this.sprite.width - this.bodyW) / 2),
+      this.sprite.height - this.bodyH
+    );
   }
 
   abstract getActiveAttack(): EnemyAttackBox | null;
@@ -178,6 +193,15 @@ export abstract class EnemyBase implements CombatTarget {
   }
 
   protected spawnHitParticles(count: number, tint: number): void {
+    if (this.scene.anims.exists('anim_hit_spark')) {
+      const fx = this.scene.add
+        .sprite(this.sprite.x, this.sprite.y - 4, 'vfx_hit_spark_0')
+        .setDisplaySize(count >= 12 ? 32 : 24, count >= 12 ? 32 : 24)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .setDepth(16)
+        .play('anim_hit_spark');
+      fx.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => fx.destroy());
+    }
     for (let i = 0; i < count; i++) {
       const p = this.scene.add
         .image(

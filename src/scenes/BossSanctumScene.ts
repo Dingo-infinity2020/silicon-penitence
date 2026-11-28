@@ -106,6 +106,7 @@ export class BossSanctumScene extends Phaser.Scene {
     this.bossMirror = this.add
       .image(this.boss.sprite.x, WATER_LINE_Y + 4, 'boss_core')
       .setOrigin(0.5, 0)
+      .setScale(0.55)
       .setFlipY(true)
       .setTint(0xa88f76)
       .setAlpha(0.2)
@@ -205,7 +206,7 @@ export class BossSanctumScene extends Phaser.Scene {
     const platforms = this.physics.add.staticGroup();
     for (let x = 16; x < GAME_WIDTH; x += 32) {
       const tile = platforms.create(x, GROUND_Y + 12, 'stone_floor') as Phaser.Physics.Arcade.Sprite;
-      tile.setVisible(false).setDepth(5).refreshBody();
+      tile.setVisible(false).setDisplaySize(32, 24).setDepth(5).refreshBody();
     }
     return platforms;
   }

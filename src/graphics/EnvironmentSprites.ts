@@ -186,4 +186,18 @@ export function generateEnvironmentTextures(scene: Phaser.Scene): void {
     px(ctx, 11, 29, 12, 1, PALETTE_HEX.cyanCold);
     px(ctx, 2, 50, 30, 6, PALETTE_HEX.slateMid);
   });
+
+  if (!scene.textures.exists('light_halo')) {
+    const tex = scene.textures.createCanvas('light_halo', 128, 128);
+    if (tex) {
+      const ctx = tex.getContext();
+      const grad = ctx.createRadialGradient(64, 64, 6, 64, 64, 64);
+      grad.addColorStop(0, 'rgba(255,255,255,1)');
+      grad.addColorStop(0.55, 'rgba(255,255,255,0.72)');
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 128, 128);
+      tex.refresh();
+    }
+  }
 }

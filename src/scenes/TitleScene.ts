@@ -225,7 +225,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.cameras.main.fadeOut(300, 7, 5, 8);
     this.cameras.main.once('camerafadeoutcomplete', () => {
-      this.scene.start('CathedralSliceScene');
+      this.scene.start('WorldScene');
       this.scene.launch('HudScene');
     });
   }

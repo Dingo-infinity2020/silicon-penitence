@@ -64,9 +64,11 @@ export class PromptCantor extends EnemyBase {
       if (!this.casting && this.aiTimerMs >= 1650) {
         this.casting = true;
         this.aiTimerMs = 0;
-        this.sprite.setScale(1.06, 0.96);
+        this.setAnimTexture('cantor_cast');
+        this.sprite.setScale(1.04, 0.97);
         proceduralAudio.playEnemyTelegraph(true);
       } else if (this.casting) {
+        this.setAnimTexture('cantor_cast');
         const p = Math.sin((this.aiTimerMs / 420) * Math.PI);
         this.castGlow
           .setPosition(this.sprite.x + this.facing * 12, this.sprite.y - 14)
@@ -76,14 +78,18 @@ export class PromptCantor extends EnemyBase {
           this.casting = false;
           this.aiTimerMs = 0;
           this.castGlow.setAlpha(0);
+          this.setAnimTexture('art_cantor');
           this.sprite.setScale(1, 1);
           this.fireOrb(playerX, playerY);
         }
+      } else {
+        this.setAnimTexture(Math.floor(this.bobPhase * 1.4) % 2 === 0 ? 'art_cantor' : 'cantor_float_1');
       }
     } else {
       body.setVelocityX(0);
       this.casting = false;
       this.castGlow.setAlpha(0);
+      this.setAnimTexture(Math.floor(this.bobPhase * 1.2) % 2 === 0 ? 'art_cantor' : 'cantor_float_1');
       this.sprite.setScale(1, 1);
     }
   }
@@ -152,6 +158,7 @@ export class PromptCantor extends EnemyBase {
       this.destroyProjectile(i, false);
     }
     this.reviveBase();
+    this.setAnimTexture('art_cantor');
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
     this.casting = false;

@@ -77,6 +77,7 @@ export class CableMartyr extends EnemyBase {
 
     switch (this.aiState) {
       case 'DORMANT': {
+        this.setAnimTexture('art_martyr');
         this.sprite.setTint(0xaab6c4);
         this.sprite.setAngle(0);
         this.sprite.setScale(1, 1);
@@ -92,7 +93,8 @@ export class CableMartyr extends EnemyBase {
 
       case 'IDLE': {
         this.facing = dx >= 0 ? 1 : -1;
-        this.sprite.setFlipX(this.facing === 1);
+        this.sprite.setFlipX(this.facing === -1);
+        this.setAnimTexture(Math.floor(this.stateTimerMs / 240) % 2 === 0 ? 'art_martyr' : 'martyr_walk');
         this.sprite.setAngle(0);
         this.sprite.setScale(1, 1);
 
@@ -117,8 +119,9 @@ export class CableMartyr extends EnemyBase {
       }
 
       case 'WHIP_PREP': {
+        this.setAnimTexture('martyr_windup');
         const glint = Math.sin((this.stateTimerMs / 460) * Math.PI);
-        this.sprite.setAngle(-this.facing * 10);
+        this.sprite.setAngle(-this.facing * 5);
         this.telegraphIndicator
           .setPosition(this.sprite.x + this.facing * 8, this.sprite.y - 12)
           .setFillStyle(PALETTE.goldBright, glint * 0.9)
@@ -127,17 +130,20 @@ export class CableMartyr extends EnemyBase {
           this.telegraphIndicator.setAlpha(0);
           this.aiState = 'WHIP';
           this.stateTimerMs = 0;
-          this.sprite.setAngle(this.facing * 14);
-          this.sprite.setScale(1.12, 0.95);
+          this.setAnimTexture('martyr_whip');
+          this.sprite.setAngle(this.facing * 6);
+          this.sprite.setScale(1.04, 0.97);
           proceduralAudio.playSlash(2);
         }
         break;
       }
 
       case 'WHIP': {
+        this.setAnimTexture('martyr_whip');
         if (this.stateTimerMs >= 210) {
           this.aiState = 'RECOVER';
           this.stateTimerMs = 0;
+          this.setAnimTexture('art_martyr');
           this.sprite.setAngle(0);
           this.sprite.setScale(1, 1);
         }
@@ -218,6 +224,7 @@ export class CableMartyr extends EnemyBase {
     for (const s of this.rootSpikes) s.sprite.destroy();
     this.rootSpikes.length = 0;
     this.reviveBase();
+    this.setAnimTexture('art_martyr');
     this.aiState = 'DORMANT';
     this.stateTimerMs = 0;
     this.whipHitResolved = false;

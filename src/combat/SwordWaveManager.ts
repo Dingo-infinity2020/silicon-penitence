@@ -24,10 +24,18 @@ export class SwordWaveManager {
   }
 
   spawn(x: number, y: number, dir: -1 | 1, damage: number): void {
+    const useAnim = this.scene.anims.exists('anim_sword_wave');
     const sprite = this.scene.add
-      .sprite(x, y, 'sword_wave')
+      .sprite(x, y, useAnim ? 'vfx_sword_wave_0' : 'sword_wave')
       .setFlipX(dir === -1)
       .setDepth(12);
+    if (useAnim) {
+      sprite
+        .setDisplaySize(30, 34)
+        .setTint(PALETTE.goldBright)
+        .setBlendMode(Phaser.BlendModes.ADD)
+        .play('anim_sword_wave');
+    }
     this.waves.push({
       sprite,
       vx: dir * 235,

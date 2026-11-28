@@ -10,37 +10,43 @@ const RELIC_META: Record<
   RelicKind,
   {
     texture: string;
+    displaySize?: number;
     glowColor: number;
     title: string;
     subtitle: string;
   }
 > = {
   thorn_core: {
-    texture: 'relic_thorn_core',
+    texture: 'art_chip_reliquary',
+    displaySize: 26,
     glowColor: PALETTE.gold,
     title: '圣骸磁芯已获 · THORN-SINK CORE',
     subtitle: '剑伤 +25% · 算力上限 120 · 解锁三段剑气波',
   },
   double_jump: {
     texture: 'relic_double_jump',
+    displaySize: 26,
     glowColor: PALETTE.cyanGlow,
     title: '梯度双跃磁芯 · GRADIENT WINGS',
     subtitle: '解锁【二段跳】· 可返回外廊探寻高层圣龛',
   },
   chalice: {
     texture: 'relic_chalice',
+    displaySize: 26,
     glowColor: PALETTE.goldBright,
     title: '原初权重圣杯 · FIRST CHALICE',
     subtitle: '生命/圣油瓶上限提升 · 剑伤额外 +20%',
   },
   rosary: {
     texture: 'relic_rosary',
+    displaySize: 26,
     glowColor: PALETTE.crimsonBright,
     title: '过拟合念珠 · ROSARY OF OVERFIT',
     subtitle: '弹反窗口延长 · 每次成功弹反恢复 +8 生命',
   },
   bell_seal: {
     texture: 'relic_bell_seal',
+    displaySize: 26,
     glowColor: PALETTE.goldBright,
     title: '钟楼余烬印记 · EMBER BELL SEAL',
     subtitle: '祷文雷柱伤害 +35% · 重剑三段可震碎铁盾防线',
@@ -69,6 +75,9 @@ export class RelicPickup {
     this.sprite = scene.add
       .image(x, y, meta.texture)
       .setDepth(7);
+    if (meta.displaySize) {
+      this.sprite.setDisplaySize(meta.displaySize, meta.displaySize);
+    }
 
     if (this.collected) {
       this.sprite.setVisible(false);

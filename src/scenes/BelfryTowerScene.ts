@@ -189,7 +189,7 @@ export class BelfryTowerScene extends Phaser.Scene {
     for (let y = 286; y <= height; y += 286) {
       for (let x = 320; x < width + 320; x += 640) {
         this.add
-          .image(x, y, 'bg_nave_layer')
+          .image(x, y, 'bg_belfry_layer')
           .setOrigin(0.5, 1)
           .setScrollFactor(0.35, 0.55)
           .setDepth(0);
@@ -234,7 +234,11 @@ export class BelfryTowerScene extends Phaser.Scene {
 
     // Summit NPC "Sister Null" + Bronze Bell Lever on Tier 5 (y = groundY - 379)
     const summitY = groundY - 379;
-    this.add.image(660, summitY, 'npc_nun').setOrigin(0.5, 1).setDepth(5);
+    this.add
+      .image(660, summitY, 'npc_nun')
+      .setOrigin(0.5, 1)
+      .setDisplaySize(40, 62)
+      .setDepth(5);
     this.add
       .pointlight(660, summitY - 36, PALETTE.goldBright, 44, 0.08, 0.24)
       .setDepth(3);

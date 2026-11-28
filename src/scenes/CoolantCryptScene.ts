@@ -253,8 +253,10 @@ export class CoolantCryptScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(4);
 
-    // West Oracle Stele (x = 110)
+    // West Oracle Stele (x = 110) & Cyber-Baroque Server Racks
     this.add.image(110, GROUND_Y, 'lore_stele').setOrigin(0.5, 1).setDepth(4);
+    this.add.image(490, GROUND_Y, 'art_server_rack').setOrigin(0.5, 1).setAlpha(0.75).setDepth(3);
+    this.add.image(965, GROUND_Y, 'art_server_rack').setOrigin(0.5, 1).setAlpha(0.75).setDepth(3);
     this.add
       .pointlight(110, GROUND_Y - 34, PALETTE.cyanGlow, 46, 0.08, 0.25)
       .setDepth(2);

@@ -32,8 +32,9 @@ export class GuiltFragment {
       .pointlight(x, groundY - 22, PALETTE.cyanGlow, 46, 0.08, 0.24)
       .setDepth(5);
     this.sprite = scene.add
-      .image(x, groundY, 'guilt_fragment')
+      .image(x, groundY, 'art_guilt_shard')
       .setOrigin(0.5, 1)
+      .setDisplaySize(28, 28)
       .setDepth(7);
   }
 

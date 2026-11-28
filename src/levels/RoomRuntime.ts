@@ -4,6 +4,7 @@ import { gameState } from '../core/GameState';
 import { HitstopManager } from '../core/HitstopManager';
 import { BreakableProp } from '../entities/BreakableProp';
 import { CableMartyr } from '../entities/CableMartyr';
+import { CombatTarget } from '../entities/CombatTarget';
 import { EnemyBase } from '../entities/EnemyBase';
 import { HeatsinkFlagellant } from '../entities/HeatsinkFlagellant';
 import { LadderZone, LedgeZone, Player } from '../entities/Player';
@@ -47,11 +48,11 @@ export function buildRoomGeometry(
       'stone_floor'
     ) as Phaser.Physics.Arcade.Sprite;
     if (tint) tile.setTint(tint);
-    tile.setDepth(5).refreshBody();
+    tile.setDisplaySize(32, 24).setDepth(5).refreshBody();
   }
 
   for (const sx of spec.spikes) {
-    scene.add.image(sx, spec.groundY - 7, 'spike_cables').setDepth(6);
+    scene.add.image(sx, spec.groundY - 7, 'spike_cables').setDisplaySize(32, 14).setDepth(6);
     spikeRects.push(new Phaser.Geom.Rectangle(sx - 14, spec.groundY - 12, 28, 12));
   }
 
@@ -68,7 +69,7 @@ export function buildRoomGeometry(
         'stone_platform'
       ) as Phaser.Physics.Arcade.Sprite;
       if (tint) p.setTint(tint);
-      p.setDepth(5).refreshBody();
+      p.setDisplaySize(32, 14).setDepth(5).refreshBody();
       const b = p.body as Phaser.Physics.Arcade.StaticBody;
       b.checkCollision.down = false;
       b.checkCollision.left = false;
@@ -103,7 +104,8 @@ export function resolveEnemyCombatStep(
   spikeRects: Phaser.Geom.Rectangle[],
   breakables: BreakableProp[],
   onReclaimGuilt?: () => void,
-  guiltRect?: Phaser.Geom.Rectangle | null
+  guiltRect?: Phaser.Geom.Rectangle | null,
+  extraTargets: CombatTarget[] = []
 ): void {
   const playerHurtbox = player.getHurtbox();
   const playerSlash = player.getActiveSlashBox();
@@ -129,6 +131,13 @@ export function resolveEnemyCombatStep(
       if (Phaser.Geom.Intersects.RectangleToRectangle(playerSlash, enemy.getHurtbox())) {
         const hit = player.registerHit(enemy, true);
         enemy.takeDamage(hit.damage, hit.knockbackX, hit.heavy);
+      }
+    }
+    for (const target of extraTargets) {
+      if (!target.alive || player.hasAlreadyHit(target)) continue;
+      if (Phaser.Geom.Intersects.RectangleToRectangle(playerSlash, target.getHurtbox())) {
+        const hit = player.registerHit(target, true);
+        target.takeDamage(hit.damage, hit.knockbackX, hit.heavy);
       }
     }
     for (const cantor of cantors) {
@@ -173,6 +182,13 @@ export function resolveEnemyCombatStep(
           Math.sign(enemy.sprite.x - player.sprite.x) * 110,
           true
         );
+      }
+    }
+    for (const target of extraTargets) {
+      if (!target.alive || bolt.hitSet.has(target)) continue;
+      if (Phaser.Geom.Intersects.RectangleToRectangle(boltRect, target.getHurtbox())) {
+        bolt.hitSet.add(target);
+        target.takeDamage(prayerDamage, 0, true);
       }
     }
 

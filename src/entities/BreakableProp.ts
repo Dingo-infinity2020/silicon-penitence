@@ -5,12 +5,11 @@ import { gameState } from '../core/GameState';
 import { spawnFloatingText } from '../ui/FloatingText';
 
 /**
- * Consecrated Bronze Data-Urn / Server Censer destructible by Hero slashes or Prayer.
- * Drops golden Fervour & a tiny ember heal burst; restored upon Shrine calibration.
+ * Weathered wooden supply crate destructible by Hero slashes or Prayer.
+ * Intentionally muted in world shadows; drops modest Fervour & a beacon wick.
  */
 export class BreakableProp {
   readonly sprite: Phaser.GameObjects.Image;
-  private light: Phaser.GameObjects.PointLight;
   intact = true;
   readonly x: number;
   readonly groundY: number;
@@ -18,29 +17,27 @@ export class BreakableProp {
   constructor(scene: Phaser.Scene, x: number, groundY: number) {
     this.x = x;
     this.groundY = groundY;
-    this.light = scene.add
-      .pointlight(x, groundY - 12, PALETTE.gold, 26, 0.05, 0.25)
-      .setDepth(3);
     this.sprite = scene.add
-      .image(x, groundY, 'breakable_urn')
+      .image(x, groundY, 'breakable_crate')
       .setOrigin(0.5, 1)
+      .setTint(0xb6ada2)
       .setDepth(5);
   }
 
   getHitbox(): Phaser.Geom.Rectangle {
-    return new Phaser.Geom.Rectangle(this.x - 10, this.groundY - 26, 20, 26);
+    return new Phaser.Geom.Rectangle(this.x - 13, this.groundY - 26, 26, 26);
   }
 
   smash(scene: Phaser.Scene): void {
     if (!this.intact) return;
     this.intact = false;
-    this.sprite.setTexture('breakable_urn_broken');
-    this.light.setVisible(false);
+    this.sprite.setTexture('breakable_crate_broken').setDisplaySize(28, 14);
     proceduralAudio.playHit(false);
 
     gameState.addFervour(10);
     gameState.healDirect(4);
-    spawnFloatingText(scene, this.x, this.groundY - 26, '+10 算力', PALETTE_HEX.goldBright);
+    gameState.addBeacons(1);
+    spawnFloatingText(scene, this.x, this.groundY - 26, '+10算力 +1烛芯', PALETTE_HEX.goldBright);
 
     for (let i = 0; i < 10; i++) {
       const p = scene.add
@@ -60,7 +57,6 @@ export class BreakableProp {
 
   respawn(): void {
     this.intact = true;
-    this.sprite.setTexture('breakable_urn');
-    this.light.setVisible(true);
+    this.sprite.setTexture('breakable_crate').setDisplaySize(28, 28);
   }
 }

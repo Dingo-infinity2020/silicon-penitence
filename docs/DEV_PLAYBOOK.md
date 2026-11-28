@@ -23,7 +23,11 @@
 | `src/graphics/BossAndPropSprites.ts` | 武器斩击 VFX、Boss、敌人、圣物、可破坏物与 NPC 像素纹理 | **新增敌人、圣物或攻击 VFX 时改这里** |
 | `src/graphics/EnvironmentSprites.ts` | 神龛、火盆、石砖、梯子、背景廊柱等环境纹理 | 新增环境物件/砖块 |
 | `src/graphics/ProceduralSprites.ts` | 纯入口文件，按顺序调用上述三份贴图生成器 | 仅在新增新的贴图分类模块时 |
-| `src/scenes/BootScene.ts` | 预加载 `public/assets/art/` 静态贴图与 `?room=` 直达跳转 | 新增外部 PNG 或新房间路由时 |
+| `src/scenes/BootScene.ts` | 预加载 `public/assets/art/` 静态贴图、注册 `anim_*` 战斗特效与 `?room=` 直达大世界跳转（加 `?legacy=1` 可进旧单间） | 新增外部 PNG 或新房间路由时 |
+| `src/scenes/WorldScene.ts` | 2.0 无缝大世界主场景（`3200×1088`，统一承载四大地层、Boss 封印门及捷径机关） | 扩充大世界交互与生态逻辑时 |
+| `src/world/WorldMapData.ts` | 2.0 `100×34` 世界网格、四大地层出生点、神龛、晶壁、敌怪与圣物坐标定义 | 调整地形或增设探索路径时 |
+| `src/world/WorldGeometryBuilder.ts` | 将 `WorldGrid` 合并为轻量静态物理碰撞盒与高清瓷砖渲染 | 扩充新瓦片类型时 |
+| `src/ui/WorldMapOverlay.ts` | 按 `[Tab]` 呼出的全屏战争迷雾测绘地图 | 调整地图图标与迷雾显示时 |
 | `src/scenes/HudScene.ts` | HUD 状态条、小地图、暂停（`Esc`）与胜利面板、`F2`~`F4` 调试快捷键 | 新增圣物卡片或新房间小地图节点 |
 
 ---

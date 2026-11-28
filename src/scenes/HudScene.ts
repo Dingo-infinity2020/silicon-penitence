@@ -4,8 +4,10 @@ import { BannerPayload, BossHudPayload, EVENT_NAMES, GameEvents } from '../core/
 import { gameState, HudSnapshot, RoomId } from '../core/GameState';
 import { debugOptions } from '../core/DebugOptions';
 import { proceduralAudio } from '../audio/ProceduralAudio';
+import { WorldMapOverlay } from '../ui/WorldMapOverlay';
 
 const GAMEPLAY_SCENE_KEYS = [
+  'WorldScene',
   'CathedralSliceScene',
   'CoolantCryptScene',
   'BelfryTowerScene',
@@ -28,7 +30,7 @@ export class HudScene extends Phaser.Scene {
   private fervourFill!: Phaser.GameObjects.Rectangle;
   private guiltFill!: Phaser.GameObjects.Rectangle;
   private guiltTick!: Phaser.GameObjects.Rectangle;
-  private flaskBoxes: Phaser.GameObjects.Rectangle[] = [];
+  private flaskBoxes: Phaser.GameObjects.Image[] = [];
   private relicBadge!: Phaser.GameObjects.Image;
   private wingsBadge!: Phaser.GameObjects.Image;
   private chaliceBadge!: Phaser.GameObjects.Image;
@@ -72,10 +74,11 @@ export class HudScene extends Phaser.Scene {
   ];
   private relicCards: RelicCardRefs[] = [];
 
-  // Victory Settlement Codex modal
+  // Victory Settlement Codex modal & World Map
   private victoryOpen = false;
   private victorySelected = 0;
   private victoryOverlay!: Phaser.GameObjects.Container;
+  private worldMapOverlay!: WorldMapOverlay;
   private victoryStatsText!: Phaser.GameObjects.Text;
   private victoryRankText!: Phaser.GameObjects.Text;
   private victoryOptionTexts: Phaser.GameObjects.Text[] = [];
@@ -128,17 +131,17 @@ export class HudScene extends Phaser.Scene {
 
     for (let i = 0; i < 4; i++) {
       const box = this.add
-        .rectangle(148 + i * 9, 24, 6, 12, PALETTE.cyanGlow)
+        .image(149 + i * 10, 24, 'art_coolant_flask')
         .setOrigin(0.5)
-        .setStrokeStyle(1, PALETTE.bronze);
+        .setDisplaySize(10, 12);
       this.flaskBoxes.push(box);
     }
 
-    this.relicBadge = this.add.image(202, 27, 'relic_thorn_core').setDisplaySize(14, 16).setVisible(false);
-    this.wingsBadge = this.add.image(219, 27, 'relic_double_jump').setDisplaySize(14, 16).setVisible(false);
-    this.chaliceBadge = this.add.image(236, 27, 'relic_chalice').setDisplaySize(14, 16).setVisible(false);
-    this.rosaryBadge = this.add.image(253, 27, 'relic_rosary').setDisplaySize(14, 16).setVisible(false);
-    this.bellSealBadge = this.add.image(270, 27, 'relic_bell_seal').setDisplaySize(14, 16).setVisible(false);
+    this.relicBadge = this.add.image(202, 27, 'art_chip_reliquary').setDisplaySize(16, 16).setVisible(false);
+    this.wingsBadge = this.add.image(219, 27, 'relic_double_jump').setDisplaySize(16, 16).setVisible(false);
+    this.chaliceBadge = this.add.image(236, 27, 'relic_chalice').setDisplaySize(16, 16).setVisible(false);
+    this.rosaryBadge = this.add.image(253, 27, 'relic_rosary').setDisplaySize(16, 16).setVisible(false);
+    this.bellSealBadge = this.add.image(270, 27, 'relic_bell_seal').setDisplaySize(16, 16).setVisible(false);
 
     this.statsText = this.add
       .text(GAME_WIDTH - 12, 12, '', {
@@ -231,7 +234,7 @@ export class HudScene extends Phaser.Scene {
       .text(
         GAME_WIDTH / 2,
         351,
-        'AD 移动 · WS 爬梯 · Space 跳跃 · J 斩击 · L/C 弹反 · Shift/U 滑铲(接J) · Q 回血 · I 祷文 · E 处决 · Esc 圣典',
+        'AD 移动 · WS 爬梯 · Space 跳跃 · J 斩击 · L 弹反 · Shift 滑铲 · Q 回血 · I 祷文 · Tab 全图 · Esc 圣典',
         {
           fontFamily: 'monospace',
           fontSize: '8px',
@@ -259,6 +262,7 @@ export class HudScene extends Phaser.Scene {
 
     this.buildPauseOverlay();
     this.buildVictoryOverlay();
+    this.worldMapOverlay = new WorldMapOverlay(this);
 
     const onSync = (snap: HudSnapshot) => this.sync(snap);
     const onBanner = (payload: BannerPayload) => this.showBanner(payload);
@@ -331,7 +335,7 @@ export class HudScene extends Phaser.Scene {
     }[] = [
       {
         key: 'hasRelic',
-        tex: 'relic_thorn_core',
+        tex: 'art_chip_reliquary',
         unlockedTitle: '圣骸磁芯',
         unlockedDesc: '剑伤+25% · 算力120 · 三段剑气波',
         lockedTitle: '圣骸磁芯 (外廊高台)',
@@ -382,7 +386,7 @@ export class HudScene extends Phaser.Scene {
         .setStrokeStyle(1, PALETTE.slateMid);
       const iconX = cx - boxW / 2 + 17;
       const textX = cx - boxW / 2 + 32;
-      const icon = this.add.image(iconX, cy, sp.tex).setDisplaySize(15, 17);
+      const icon = this.add.image(iconX, cy, sp.tex).setDisplaySize(17, 17);
       const title = this.add
         .text(textX, isFullBottom ? cy - 5 : cy - 10, sp.unlockedTitle, {
           fontFamily: 'monospace',
@@ -553,7 +557,32 @@ export class HudScene extends Phaser.Scene {
       return;
     }
 
+    if (e.code === 'Tab') {
+      e.preventDefault();
+      if (this.pauseOpen) return;
+      const nextOpen = !this.worldMapOverlay.isOpen();
+      const activeKey = this.getActiveGameplayKey();
+      if (nextOpen && activeKey && this.scene.isActive(activeKey)) {
+        this.pausedSceneKey = activeKey;
+        this.scene.pause(activeKey);
+      } else if (!nextOpen && this.pausedSceneKey && this.scene.isPaused(this.pausedSceneKey)) {
+        this.scene.resume(this.pausedSceneKey);
+        this.pausedSceneKey = null;
+      }
+      this.worldMapOverlay.setOpen(nextOpen);
+      proceduralAudio.playLand();
+      return;
+    }
+
     if (e.code === 'Escape') {
+      if (this.worldMapOverlay.isOpen()) {
+        this.worldMapOverlay.setOpen(false);
+        if (this.pausedSceneKey && this.scene.isPaused(this.pausedSceneKey)) {
+          this.scene.resume(this.pausedSceneKey);
+          this.pausedSceneKey = null;
+        }
+        return;
+      }
       if (this.pauseOpen) {
         this.closePauseOverlay();
       } else {
@@ -562,7 +591,7 @@ export class HudScene extends Phaser.Scene {
       return;
     }
 
-    if (gameState.debugVisible && !this.pauseOpen) {
+    if (gameState.debugVisible && !this.pauseOpen && !this.worldMapOverlay.isOpen()) {
       if (e.code === 'F2') {
         gameState.refillDebugVitals();
         this.sync(gameState.snapshot());
@@ -577,7 +606,13 @@ export class HudScene extends Phaser.Scene {
       }
       if (e.code === 'F4') {
         const activeKey = this.getActiveGameplayKey();
-        if (activeKey) {
+        if (activeKey === 'WorldScene') {
+          const order: RoomId[] = ['nave', 'crypt', 'belfry', 'boss'];
+          const idx = order.indexOf(gameState.currentRoom);
+          const nextBiome = order[(idx + 1) % order.length];
+          GameEvents.emit(EVENT_NAMES.TELEPORT_BIOME, nextBiome);
+          proceduralAudio.playPrayer();
+        } else if (activeKey) {
           const idx = GAMEPLAY_SCENE_KEYS.indexOf(
             activeKey as (typeof GAMEPLAY_SCENE_KEYS)[number]
           );
@@ -787,17 +822,17 @@ export class HudScene extends Phaser.Scene {
     this.bellSealBadge.setVisible(snap.hasBellSeal);
 
     this.flaskBoxes.forEach((box, idx) => {
-      box.setVisible(idx < snap.maxFlasks);
-      box.setFillStyle(
-        idx < snap.flasks ? PALETTE.cyanGlow : PALETTE.voidDeep,
-        idx < snap.flasks ? 1 : 0.7
-      );
+      const full = idx < snap.flasks;
+      box
+        .setVisible(idx < snap.maxFlasks)
+        .setTint(full ? 0xffffff : 0x3b3844)
+        .setAlpha(full ? 1 : 0.42);
     });
 
     const muteLabel = snap.muted ? '静音' : '音效开';
     const jumpTag = snap.hasDoubleJump ? ' [二段跳]' : '';
     this.statsText.setText(
-      `弹反:${snap.parryCount}  处决:${snap.executionCount}  净化:${snap.killCount}${jumpTag}  [M]${muteLabel}`
+      `烛芯:${snap.beacons} [F] · 弹反:${snap.parryCount} · 处决:${snap.executionCount}${jumpTag} · [M]${muteLabel}`
     );
 
     // Sync Minimap nodes
@@ -822,7 +857,10 @@ export class HudScene extends Phaser.Scene {
         node.setStrokeStyle(1, PALETTE.slateDark);
       }
     });
-    this.mapRoomLabel.setText(roomNames[snap.currentRoom]);
+    this.mapRoomLabel.setText(`${roomNames[snap.currentRoom]} [Tab]全图`);
+    if (this.worldMapOverlay?.isOpen()) {
+      this.worldMapOverlay.redraw();
+    }
     if (snap.guiltFragment) {
       const gx =
         snap.guiltFragment.room === 'crypt'

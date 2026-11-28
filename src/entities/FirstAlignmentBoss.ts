@@ -35,6 +35,20 @@ type BossAIState =
   | 'EXECUTION_READY'
   | 'DEAD';
 
+export interface BossArenaConfig {
+  leftX: number;
+  width: number;
+  topY: number;
+  groundY: number;
+}
+
+const DEFAULT_ARENA: BossArenaConfig = {
+  leftX: 0,
+  width: 640,
+  topY: 0,
+  groundY: GROUND_Y,
+};
+
 /**
  * Phase 4 Vertical Slice Boss: "The First Alignment" (首代对齐者).
  * Multi-layered mechanical cherub core with counter-rotating gyroscope rings,
@@ -43,6 +57,7 @@ type BossAIState =
 export class FirstAlignmentBoss implements CombatTarget {
   readonly sprite: Phaser.Physics.Arcade.Sprite;
   private scene: Phaser.Scene;
+  private arena: BossArenaConfig;
 
   private wingLeft: Phaser.GameObjects.Image;
   private wingRight: Phaser.GameObjects.Image;
@@ -79,21 +94,41 @@ export class FirstAlignmentBoss implements CombatTarget {
   readonly projectiles: BossProjectile[] = [];
   readonly moltenPools: MoltenPoolHazard[] = [];
 
-  constructor(scene: Phaser.Scene, x: number, y: number) {
+  constructor(scene: Phaser.Scene, x: number, y: number, arena: BossArenaConfig = DEFAULT_ARENA) {
     this.scene = scene;
+    this.arena = arena;
+    this.hoverAnchorX = arena.leftX + arena.width - 170;
+    this.hoverAnchorY = arena.topY + 148;
+    this.laserY = arena.groundY - 24;
 
-    this.wingLeft = scene.add.image(x - 64, y - 18, 'boss_wing_left').setDepth(5);
-    this.wingRight = scene.add.image(x + 64, y - 18, 'boss_wing_right').setDepth(5);
-    this.gyroOuter = scene.add.image(x, y, 'boss_gyro_outer').setDepth(6);
-    this.gyroInner = scene.add.image(x, y, 'boss_gyro_inner').setDepth(6);
+    this.wingLeft = scene.add
+      .image(x - 24, y - 10, 'art_boss_wing')
+      .setOrigin(1, 0.5)
+      .setFlipX(true)
+      .setScale(0.52)
+      .setDepth(5);
+    this.wingRight = scene.add
+      .image(x + 24, y - 10, 'art_boss_wing')
+      .setOrigin(0, 0.5)
+      .setScale(0.52)
+      .setDepth(5);
+    this.gyroOuter = scene.add
+      .image(x, y, 'boss_gyro_outer')
+      .setScale(0.55)
+      .setDepth(6);
+    this.gyroInner = scene.add
+      .image(x, y, 'boss_gyro_inner')
+      .setScale(0.55)
+      .setDepth(6);
 
     this.sprite = scene.physics.add
       .sprite(x, y, 'boss_core')
+      .setScale(0.55)
       .setDepth(7);
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
     body.setAllowGravity(false);
-    body.setSize(52, 68);
-    body.setOffset(6, 8);
+    body.setSize(96, 126);
+    body.setOffset(16, 18);
 
     this.coreLight = scene.add
       .pointlight(x, y + 6, PALETTE.oracleRed, 64, 0.12, 0.2)
@@ -105,7 +140,7 @@ export class FirstAlignmentBoss implements CombatTarget {
       .setDepth(9);
 
     this.laserBeam = scene.add
-      .rectangle(x, GROUND_Y - 26, 640, 14, PALETTE.oracleRed, 0)
+      .rectangle(arena.leftX + arena.width / 2, arena.groundY - 26, arena.width, 14, PALETTE.oracleRed, 0)
       .setDepth(9)
       .setVisible(false);
 
@@ -165,9 +200,9 @@ export class FirstAlignmentBoss implements CombatTarget {
   getActiveLaserHitbox(): Phaser.Geom.Rectangle | null {
     if (!this.alive || !this.laserActive) return null;
     return new Phaser.Geom.Rectangle(
-      0,
+      this.arena.leftX,
       this.laserY - 6,
-      640,
+      this.arena.width,
       12
     );
   }
@@ -265,11 +300,15 @@ export class FirstAlignmentBoss implements CombatTarget {
 
   private stepAI(dtMs: number, playerX: number, playerY: number): void {
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
+    const { leftX, width, topY, groundY } = this.arena;
+    const midX = leftX + width / 2;
+    const leftAnchor = leftX + 155;
+    const rightAnchor = leftX + width - 155;
 
     switch (this.aiState) {
       case 'INTRO': {
-        this.sprite.x = Phaser.Math.Linear(this.sprite.x, 470, 0.06);
-        this.sprite.y = Phaser.Math.Linear(this.sprite.y, 152, 0.06);
+        this.sprite.x = Phaser.Math.Linear(this.sprite.x, leftX + width - 170, 0.06);
+        this.sprite.y = Phaser.Math.Linear(this.sprite.y, topY + 152, 0.06);
         if (this.stateTimerMs >= 1100) {
           this.aiState = 'HOVER';
           this.stateTimerMs = 0;
@@ -291,7 +330,7 @@ export class FirstAlignmentBoss implements CombatTarget {
       }
 
       case 'SWEEP_PREP': {
-        body.setVelocity(0, (GROUND_Y - 56 - this.sprite.y) * 4);
+        body.setVelocity(0, (groundY - 56 - this.sprite.y) * 4);
         const glint = Math.sin((this.stateTimerMs / 560) * Math.PI);
         this.telegraphRing
           .setPosition(this.sprite.x, this.sprite.y + 6)
@@ -313,7 +352,7 @@ export class FirstAlignmentBoss implements CombatTarget {
 
       case 'SWEEP': {
         const sweepSpeed = this.phase === 2 ? 305 : 245;
-        body.setVelocity(this.sweepDir * sweepSpeed, (GROUND_Y - 42 - this.sprite.y) * 6);
+        body.setVelocity(this.sweepDir * sweepSpeed, (groundY - 42 - this.sprite.y) * 6);
         const passedPlayer =
           (this.sweepDir === -1 && this.sprite.x < playerX - 24) ||
           (this.sweepDir === 1 && this.sprite.x > playerX + 24);
@@ -323,12 +362,12 @@ export class FirstAlignmentBoss implements CombatTarget {
         if (
           this.sweepPastPlayerMs >= 260 ||
           this.stateTimerMs >= 1550 ||
-          this.sprite.x < 75 ||
-          this.sprite.x > 565
+          this.sprite.x < leftX + 75 ||
+          this.sprite.x > leftX + width - 75
         ) {
           body.setVelocity(0, 0);
-          this.hoverAnchorX = this.sprite.x < 320 ? 155 : 485;
-          this.hoverAnchorY = 148;
+          this.hoverAnchorX = this.sprite.x < midX ? leftAnchor : rightAnchor;
+          this.hoverAnchorY = topY + 148;
           this.aiState = 'HOVER';
           this.stateTimerMs = 0;
         }
@@ -336,11 +375,11 @@ export class FirstAlignmentBoss implements CombatTarget {
       }
 
       case 'RAIN_CAST': {
-        body.setVelocity(0, (124 - this.sprite.y) * 3);
+        body.setVelocity(0, (topY + 124 - this.sprite.y) * 3);
         if (this.phase === 2 && !this.sealsDroppedThisCast) {
           this.sealsDroppedThisCast = true;
-          this.spawnMoltenDrop(92, 64);
-          this.spawnMoltenDrop(548, 64);
+          this.spawnMoltenDrop(leftX + 92, topY + 64);
+          this.spawnMoltenDrop(leftX + width - 92, topY + 64);
         }
         const dropCount = this.phase === 2 ? 4 : 3;
         const interval = 290;
@@ -348,13 +387,13 @@ export class FirstAlignmentBoss implements CombatTarget {
         if (expectedDrops > 0 && Math.floor((this.stateTimerMs - dtMs) / interval) < expectedDrops) {
           const dropX = Phaser.Math.Clamp(
             playerX + Phaser.Math.Between(-90, 90),
-            120,
-            520
+            leftX + 120,
+            leftX + width - 120
           );
-          this.spawnMoltenDrop(dropX, 64);
+          this.spawnMoltenDrop(dropX, topY + 64);
         }
         if (this.stateTimerMs >= dropCount * interval + 420) {
-          this.hoverAnchorX = playerX < 320 ? 485 : 155;
+          this.hoverAnchorX = playerX < midX ? rightAnchor : leftAnchor;
           this.aiState = 'HOVER';
           this.stateTimerMs = 0;
         }
@@ -362,7 +401,7 @@ export class FirstAlignmentBoss implements CombatTarget {
       }
 
       case 'BARRAGE_PREP': {
-        body.setVelocity(0, (GROUND_Y - 56 - this.sprite.y) * 3);
+        body.setVelocity(0, (groundY - 56 - this.sprite.y) * 3);
         const glint = Math.sin((this.stateTimerMs / 620) * Math.PI);
         this.telegraphRing
           .setPosition(this.sprite.x, this.sprite.y + 8)
@@ -372,8 +411,8 @@ export class FirstAlignmentBoss implements CombatTarget {
 
         if (this.upcomingLaserAttack) {
           this.laserBeam
-            .setPosition(320, this.laserY)
-            .setDisplaySize(640, 2)
+            .setPosition(midX, this.laserY)
+            .setDisplaySize(width, 2)
             .setFillStyle(PALETTE.oracleRed, 0.35 + glint * 0.5)
             .setVisible(true);
         }
@@ -401,8 +440,8 @@ export class FirstAlignmentBoss implements CombatTarget {
         if (this.stateTimerMs >= dur) {
           this.laserActive = false;
           this.laserBeam.setVisible(false);
-          this.hoverAnchorX = this.sprite.x < 320 ? 155 : 485;
-          this.hoverAnchorY = 148;
+          this.hoverAnchorX = this.sprite.x < midX ? leftAnchor : rightAnchor;
+          this.hoverAnchorY = topY + 148;
           this.aiState = 'HOVER';
           this.stateTimerMs = 0;
         }
@@ -411,14 +450,14 @@ export class FirstAlignmentBoss implements CombatTarget {
 
       case 'STAGGERED': {
         this.staggerRemainingMs = Math.max(0, this.staggerRemainingMs - dtMs);
-        body.setVelocity(0, (GROUND_Y - 42 - this.sprite.y) * 5);
+        body.setVelocity(0, (groundY - 42 - this.sprite.y) * 5);
         if (this.flashRemainingMs <= 0) {
           this.sprite.setTint(PALETTE.goldBright).setTintMode(Phaser.TintModes.MULTIPLY);
         }
         if (this.staggerRemainingMs <= 0) {
           this.sprite.clearTint().setTintMode(Phaser.TintModes.MULTIPLY);
-          this.hoverAnchorX = this.sprite.x < 320 ? 485 : 155;
-          this.hoverAnchorY = 148;
+          this.hoverAnchorX = this.sprite.x < midX ? rightAnchor : leftAnchor;
+          this.hoverAnchorY = topY + 148;
           this.aiState = 'HOVER';
           this.stateTimerMs = 0;
           this.syncHud();
@@ -427,10 +466,10 @@ export class FirstAlignmentBoss implements CombatTarget {
       }
 
       case 'PHASE_SHIFT': {
-        body.setVelocity((320 - this.sprite.x) * 3, (132 - this.sprite.y) * 3);
+        body.setVelocity((midX - this.sprite.x) * 3, (topY + 132 - this.sprite.y) * 3);
         if (this.stateTimerMs >= 1100) {
-          this.hoverAnchorX = 485;
-          this.hoverAnchorY = 148;
+          this.hoverAnchorX = rightAnchor;
+          this.hoverAnchorY = topY + 148;
           this.aiState = 'HOVER';
           this.stateTimerMs = 0;
         }
@@ -438,7 +477,7 @@ export class FirstAlignmentBoss implements CombatTarget {
       }
 
       case 'EXECUTION_READY': {
-        body.setVelocity((320 - this.sprite.x) * 3.5, (GROUND_Y - 40 - this.sprite.y) * 4.5);
+        body.setVelocity((midX - this.sprite.x) * 3.5, (groundY - 40 - this.sprite.y) * 4.5);
         if (this.flashRemainingMs <= 0) {
           this.sprite.setTint(PALETTE.goldBright).setTintMode(Phaser.TintModes.MULTIPLY);
         }
@@ -477,6 +516,8 @@ export class FirstAlignmentBoss implements CombatTarget {
   private chooseNextAttack(playerX: number): void {
     this.attackIndex = (this.attackIndex + 1) % 3;
     this.stateTimerMs = 0;
+    const { leftX, width, groundY } = this.arena;
+    const midX = leftX + width / 2;
     if (this.attackIndex === 0) {
       this.aiState = 'SWEEP_PREP';
       proceduralAudio.playEnemyTelegraph(false); // Gold parryable chime!
@@ -489,10 +530,10 @@ export class FirstAlignmentBoss implements CombatTarget {
       this.upcomingLaserAttack = this.phase === 2 && this.laserCount % 2 === 0;
       if (this.phase === 2) {
         this.laserCount += 1;
-        this.laserY = this.laserCount % 2 === 1 ? GROUND_Y - 24 : GROUND_Y - 48;
+        this.laserY = this.laserCount % 2 === 1 ? groundY - 24 : groundY - 48;
       }
       proceduralAudio.playEnemyTelegraph(true);
-      this.hoverAnchorX = playerX < 320 ? 500 : 140;
+      this.hoverAnchorX = playerX < midX ? leftX + width - 140 : leftX + 140;
     }
   }
 
@@ -560,8 +601,8 @@ export class FirstAlignmentBoss implements CombatTarget {
     proceduralAudio.playBossLaser();
     this.laserActive = true;
     this.laserBeam
-      .setPosition(320, this.laserY)
-      .setDisplaySize(640, 14)
+      .setPosition(this.arena.leftX + this.arena.width / 2, this.laserY)
+      .setDisplaySize(this.arena.width, 14)
       .setFillStyle(PALETTE.oracleRed, 0.92)
       .setVisible(true);
     this.scene.cameras.main.shake(180, 0.01);
@@ -569,6 +610,8 @@ export class FirstAlignmentBoss implements CombatTarget {
 
   private stepProjectiles(dtMs: number): void {
     const sec = dtMs / 1000;
+    const minX = this.arena.leftX - 20;
+    const maxX = this.arena.leftX + this.arena.width + 20;
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const p = this.projectiles[i];
       p.sprite.x += p.vx * sec;
@@ -578,14 +621,14 @@ export class FirstAlignmentBoss implements CombatTarget {
       }
       p.ttlMs -= dtMs;
 
-      if (p.isMoltenDrop && p.sprite.y >= GROUND_Y - 3) {
+      if (p.isMoltenDrop && p.sprite.y >= this.arena.groundY - 3) {
         this.spawnMoltenPool(p.sprite.x);
         p.sprite.destroy();
         this.projectiles.splice(i, 1);
         continue;
       }
 
-      if (p.ttlMs <= 0 || p.sprite.x < -20 || p.sprite.x > 660) {
+      if (p.ttlMs <= 0 || p.sprite.x < minX || p.sprite.x > maxX) {
         p.sprite.destroy();
         this.projectiles.splice(i, 1);
       }
@@ -594,7 +637,7 @@ export class FirstAlignmentBoss implements CombatTarget {
 
   private spawnMoltenPool(x: number): void {
     const pool = this.scene.add
-      .image(x, GROUND_Y - 2, 'molten_pool')
+      .image(x, this.arena.groundY - 2, 'molten_pool')
       .setDepth(6);
     this.moltenPools.push({
       sprite: pool,
@@ -632,24 +675,25 @@ export class FirstAlignmentBoss implements CombatTarget {
     const x = this.sprite.x;
     const y = this.sprite.y;
     const flap = Math.sin(this.animClockMs * 0.005) * 4;
-    this.wingLeft.setPosition(x - 64, y - 18 + flap);
-    this.wingRight.setPosition(x + 64, y - 18 + flap);
+    this.wingLeft.setPosition(x - 24, y - 10 + flap).setAngle(-flap * 1.4);
+    this.wingRight.setPosition(x + 24, y - 10 + flap).setAngle(flap * 1.4);
     this.gyroOuter.setPosition(x, y);
     this.gyroInner.setPosition(x, y);
     this.coreLight.setPosition(x, y + 6);
 
     for (let i = 0; i < this.masks.length; i++) {
       const angle = this.animClockMs * 0.0018 + (i * Math.PI * 2) / 3;
-      const sealX = i === 0 ? 92 : i === 1 ? 320 : 548;
+      const { leftX, width, topY } = this.arena;
+      const sealX = i === 0 ? leftX + 92 : i === 1 ? leftX + width / 2 : leftX + width - 92;
       const mx =
         this.aiState === 'RAIN_CAST'
           ? this.phase === 2
             ? sealX
-            : 140 + i * 180
+            : leftX + 140 + i * 180
           : x + Math.cos(angle) * 52;
       const my =
         this.aiState === 'RAIN_CAST'
-          ? 56 + Math.sin(this.animClockMs * 0.006 + i) * 6
+          ? topY + 56 + Math.sin(this.animClockMs * 0.006 + i) * 6
           : y + 44 + Math.sin(angle * 2) * 5;
       this.masks[i].setPosition(
         Phaser.Math.Linear(this.masks[i].x, mx, 0.14),

@@ -23,8 +23,9 @@ export class WardSentinel extends EnemyBase {
   private telegraphIndicator: Phaser.GameObjects.Arc;
 
   constructor(scene: Phaser.Scene, x: number, y: number) {
-    super(scene, x, y, 'sentinel_idle', 135, 26, 56);
+    super(scene, x, y, 'art_sentinel', 135, 26, 56);
     this.patrolOriginX = x;
+    this.sprite.setFlipX(this.facing === -1);
     this.telegraphIndicator = scene.add
       .circle(x, y - 34, 6, PALETTE.goldBright, 0)
       .setDepth(14);
@@ -36,7 +37,7 @@ export class WardSentinel extends EnemyBase {
     this.staggerRemainingMs = 1650;
     this.hitResolved = true;
     this.telegraphIndicator.setAlpha(0);
-    this.sprite.setTexture('sentinel_idle');
+    this.sprite.setAngle(-this.facing * 9).setScale(1, 0.92);
     const body = this.sprite.body as Phaser.Physics.Arcade.Body;
     body.setVelocityX(-this.facing * 75);
   }
@@ -96,7 +97,7 @@ export class WardSentinel extends EnemyBase {
 
     switch (this.aiState) {
       case 'PATROL': {
-        this.sprite.setTexture('sentinel_idle');
+        this.sprite.setAngle(0).setScale(1, 1);
         if (dist < 185 && dy < 72) {
           this.aiState = 'GUARD';
           this.stateTimerMs = 0;
@@ -106,16 +107,17 @@ export class WardSentinel extends EnemyBase {
         if (offset > 44) this.facing = -1;
         if (offset < -44) this.facing = 1;
         body.setVelocityX(this.facing * 26);
-        this.sprite.setFlipX(this.facing === 1);
+        this.sprite.setFlipX(this.facing === -1);
+        this.setAnimTexture(Math.floor(this.stateTimerMs / 240) % 2 === 0 ? 'art_sentinel' : 'sentinel_walk');
         break;
       }
 
       case 'GUARD': {
-        this.sprite.setTexture('sentinel_idle');
+        this.sprite.setAngle(0).setScale(1, 1);
         // Turn slower when player slips behind so backstabs feel crisp and rewarding
         if (dist > 28 || this.stateTimerMs > 420) {
           this.facing = dx >= 0 ? 1 : -1;
-          this.sprite.setFlipX(this.facing === 1);
+          this.sprite.setFlipX(this.facing === -1);
         }
         if (dist > 235) {
           this.aiState = 'PATROL';
@@ -124,7 +126,7 @@ export class WardSentinel extends EnemyBase {
         }
         if (dist <= 48 && dy < 54 && this.stateTimerMs >= 260) {
           this.facing = dx >= 0 ? 1 : -1;
-          this.sprite.setFlipX(this.facing === 1);
+          this.sprite.setFlipX(this.facing === -1);
           this.aiState = 'WINDUP';
           this.stateTimerMs = 0;
           this.hitResolved = false;
@@ -135,12 +137,14 @@ export class WardSentinel extends EnemyBase {
           break;
         }
         body.setVelocityX(this.facing * 40);
+        this.setAnimTexture(Math.floor(this.stateTimerMs / 170) % 2 === 0 ? 'art_sentinel' : 'sentinel_walk');
         break;
       }
 
       case 'WINDUP': {
         body.setVelocityX(0);
-        this.sprite.setTexture('sentinel_windup');
+        this.setAnimTexture('sentinel_windup');
+        this.sprite.setAngle(-this.facing * 5).setScale(0.98, 1.03);
         const windupTotal = this.currentUnblockable ? 580 : 460;
         const color = this.currentUnblockable ? PALETTE.oracleRed : PALETTE.goldBright;
         const glint = Math.sin((this.stateTimerMs / windupTotal) * Math.PI);
@@ -153,7 +157,8 @@ export class WardSentinel extends EnemyBase {
           this.telegraphIndicator.setAlpha(0);
           this.aiState = 'BASH';
           this.stateTimerMs = 0;
-          this.sprite.setTexture('sentinel_bash');
+          this.setAnimTexture('sentinel_bash');
+          this.sprite.setAngle(this.facing * 6).setScale(1.04, 0.96);
           body.setVelocityX(this.facing * (this.currentUnblockable ? 130 : 95));
           proceduralAudio.playSlash(3);
         }
@@ -161,17 +166,20 @@ export class WardSentinel extends EnemyBase {
       }
 
       case 'BASH': {
+        this.setAnimTexture('sentinel_bash');
         body.setVelocityX(body.velocity.x * 0.9);
         if (this.stateTimerMs >= 220) {
           this.aiState = 'RECOVER';
           this.stateTimerMs = 0;
           body.setVelocityX(0);
-          this.sprite.setTexture('sentinel_idle');
+          this.setAnimTexture('art_sentinel');
+          this.sprite.setAngle(0).setScale(1, 1);
         }
         break;
       }
 
       case 'RECOVER': {
+        this.setAnimTexture('art_sentinel');
         body.setVelocityX(body.velocity.x * 0.85);
         if (this.stateTimerMs >= 580) {
           this.aiState = 'GUARD';
@@ -189,10 +197,11 @@ export class WardSentinel extends EnemyBase {
 
   respawn(): void {
     this.reviveBase();
+    this.setAnimTexture('art_sentinel');
     this.aiState = 'PATROL';
     this.stateTimerMs = 0;
     this.hitResolved = false;
     this.telegraphIndicator.setAlpha(0);
-    this.sprite.setTexture('sentinel_idle');
+    this.sprite.setAngle(0).setScale(1, 1).setFlipX(this.facing === -1);
   }
 }
