@@ -79,6 +79,9 @@ export class BootScene extends Phaser.Scene {
     this.load.image('npc_silent_penitent', './assets/art/props/npc_silent_penitent.png');
     this.load.image('art_server_rack', './assets/art/props/server_rack.png');
 
+    this.load.image('crawler_walk', 'assets/art/enemies/crawler_walk_1795873604942.png');
+    this.load.image('cenobite_idle', 'assets/art/enemies/cenobite_idle_1795873638101.png');
+
     for (const key of [
       'flagellant_walk',
       'flagellant_windup',
